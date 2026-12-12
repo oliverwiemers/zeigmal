@@ -1,0 +1,15 @@
+{
+  "apps": ["com.google.Chrome", "com.microsoft.edgemac", "com.brave.Browser", "com.vivaldi.Vivaldi"],
+  "shortcuts": {
+    "shift+cmd+n": "New Incognito Window",
+    "shift+cmd+r": "Hard Reload",
+    "opt+cmd+i": "Developer Tools",
+    "opt+cmd+j": "JavaScript Console",
+    "shift+cmd+c": "Inspect Element",
+    "opt+cmd+u": "View Source",
+    "opt+cmd+right": "Next Tab",
+    "opt+cmd+left": "Previous Tab",
+    "cmd+y": "History",
+    "shift+cmd+j": "Downloads"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "apps": ["com.apple.finder"],
+  "shortcuts": {
+    "cmd+n": "New Finder Window",
+    "cmd+t": "New Tab",
+    "shift+cmd+n": "New Folder",
+    "cmd+o": "Open",
+    "cmd+down": "Open",
+    "cmd+up": "Enclosing Folder",
+    "cmd+[": "Back",
+    "cmd+]": "Forward",
+    "cmd+i": "Get Info",
+    "cmd+d": "Duplicate",
+    "cmd+y": "Quick Look",
+    "cmd+delete": "Move to Trash",
+    "shift+cmd+delete": "Empty Trash",
+    "opt+cmd+v": "Move Item Here",
+    "opt+cmd+c": "Copy as Pathname",
+    "shift+cmd+.": "Show Hidden Files",
+    "shift+cmd+g": "Go to Folder",
+    "shift+cmd+h": "Home Folder",
+    "shift+cmd+a": "Applications Folder",
+    "opt+cmd+l": "Downloads Folder",
+    "cmd+k": "Connect to Server",
+    "cmd+e": "Eject",
+    "cmd+1": "View as Icons",
+    "cmd+2": "View as List",
+    "cmd+3": "View as Columns",
+    "cmd+4": "View as Gallery"
+  }
+}

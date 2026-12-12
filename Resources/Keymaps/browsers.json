@@ -1,0 +1,20 @@
+{
+  "apps": [
+    "com.apple.Safari", "com.google.Chrome", "com.microsoft.edgemac", "com.brave.Browser",
+    "com.vivaldi.Vivaldi", "org.mozilla.firefox"
+  ],
+  "shortcuts": {
+    "cmd+t": "New Tab",
+    "cmd+n": "New Window",
+    "cmd+w": "Close Tab",
+    "shift+cmd+w": "Close Window",
+    "shift+cmd+t": "Reopen Closed Tab",
+    "cmd+l": "Address Bar",
+    "cmd+r": "Reload",
+    "cmd+d": "Add Bookmark",
+    "cmd+[": "Back",
+    "cmd+]": "Forward",
+    "ctrl+tab": "Next Tab",
+    "ctrl+shift+tab": "Previous Tab"
+  }
+}

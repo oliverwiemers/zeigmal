@@ -1,0 +1,18 @@
+{
+  "apps": ["md.obsidian"],
+  "shortcuts": {
+    "cmd+o": "Quick Switcher",
+    "cmd+p": "Command Palette",
+    "cmd+n": "New Note",
+    "cmd+t": "New Tab",
+    "cmd+e": "Toggle Reading View",
+    "cmd+g": "Graph View",
+    "shift+cmd+f": "Search All Notes",
+    "cmd+b": "Bold",
+    "cmd+i": "Italic",
+    "cmd+k": "Insert Link",
+    "cmd+l": "Toggle Checkbox",
+    "opt+cmd+left": "Back",
+    "opt+cmd+right": "Forward"
+  }
+}

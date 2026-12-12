@@ -1,0 +1,17 @@
+{
+  "apps": ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty"],
+  "shortcuts": {
+    "cmd+t": "New Tab",
+    "cmd+k": "Clear",
+    "ctrl+c": "Interrupt",
+    "ctrl+d": "End of Input",
+    "ctrl+z": "Suspend",
+    "ctrl+l": "Clear Screen",
+    "ctrl+r": "Search History",
+    "ctrl+a": "Start of Line",
+    "ctrl+e": "End of Line",
+    "ctrl+w": "Delete Word",
+    "ctrl+u": "Delete to Start of Line",
+    "ctrl+k": "Delete to End of Line"
+  }
+}
