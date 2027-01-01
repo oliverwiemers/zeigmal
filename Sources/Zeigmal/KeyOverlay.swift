@@ -16,10 +16,37 @@ final class KeyOverlay {
     private var window: OverlayWindow?
     private var hiding: DispatchWorkItem?
     private static let fade = 0.25
+    /// Lines that arrived while the display is being moved.
+    private var waiting: [KeyEntry] = []
+    private var onMoved: ((Position) -> Void)?
+    var isMoving: Bool { onMoved != nil }
 
     func update(_ prefs: Preferences) { model.prefs = prefs }
 
+    /// Shows one line to drag. Letting go of the mouse ends it, and so does a click next to the line.
+    func move(_ sample: KeyEntry, done: @escaping (Position) -> Void) {
+        guard !isMoving else { return }
+        waiting = model.entries
+        show([sample])
+        place()
+        onMoved = done
+        window?.ignoresMouseEvents = false
+    }
+
+    private func endMove() {
+        guard let done = onMoved else { return }
+        onMoved = nil
+        window?.ignoresMouseEvents = true
+        show(waiting)
+        waiting = []
+        done(model.prefs.position)
+    }
+
     func show(_ entries: [KeyEntry]) {
+        guard !isMoving else {
+            waiting = entries
+            return
+        }
         // Pick the display when the first line appears, so lines never jump while they are visible.
         if model.entries.isEmpty, !entries.isEmpty { place() }
         withAnimation(.easeOut(duration: entries.count < model.entries.count ? Self.fade : 0.08)) { model.entries = entries }
@@ -37,12 +64,47 @@ final class KeyOverlay {
         guard let screen = model.prefs.display == .pointer ? underPointer ?? NSScreen.screens.first : NSScreen.screens.first
         else { return }
         if window == nil {
-            let host = NSHostingView(rootView: KeyOverlayView(model: model))
+            let host = KeyOverlayHost(rootView: KeyOverlayView(model: model))
+            host.onDrag = { [weak self] frame, bounds in
+                guard let self else { return }
+                model.prefs.position = model.prefs.position.moved(to: frame, in: bounds)
+            }
+            host.onRelease = { [weak self] in self?.endMove() }
             host.sizingOptions = []
             window = OverlayWindow(frame: screen.visibleFrame, content: host)
         }
         window?.setFrame(screen.visibleFrame, display: true)
         window?.orderFrontRegardless()
+    }
+}
+
+/// Takes the mouse only while the display is being moved; otherwise its window lets every click through.
+final class KeyOverlayHost: NSHostingView<KeyOverlayView> {
+    var onDrag: ((CGRect, CGSize) -> Void)?
+    var onRelease: (() -> Void)?
+    private var grab: (line: CGRect, pointer: NSPoint)?
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { self }
+
+    override func mouseDown(with event: NSEvent) {
+        let model = rootView.model
+        guard let entry = model.entries.last else { return }
+        let size = NSHostingView(rootView: KeyEntryView(entry: entry, prefs: model.prefs)).fittingSize
+        let line = model.prefs.position.frame(of: size, in: bounds.size)
+        let pointer = convert(event.locationInWindow, from: nil)
+        grab = line.contains(pointer) ? (line, pointer) : nil
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let grab else { return }
+        let pointer = convert(event.locationInWindow, from: nil)
+        onDrag?(grab.line.offsetBy(dx: pointer.x - grab.pointer.x, dy: pointer.y - grab.pointer.y), bounds.size)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        grab = nil
+        onRelease?()
     }
 }
 
@@ -80,6 +142,8 @@ struct KeyEntryView: View {
 
     private var size: CGFloat { prefs.fontSize }
     private var text: Color { Color(nsColor: NSColor(hex: prefs.textColor)) }
+    private var isPill: Bool { prefs.shape == .pill }
+    private var isMarked: Bool { isPill && entry.isClick }
 
     var body: some View {
         HStack(spacing: size * 0.4) {
@@ -110,12 +174,15 @@ struct KeyEntryView: View {
         .foregroundStyle(text)
         .lineLimit(1)
         .fixedSize()
-        .padding(.horizontal, size * 0.5)
+        .padding(.horizontal, size * (isPill ? 0.7 : 0.5))
         .frame(minHeight: size * 2)
         .background {
-            RoundedRectangle(cornerRadius: size * 0.45, style: .continuous)
+            // The continuous style leaves stray lines at the ends when the corners take up the whole height.
+            RoundedRectangle(cornerRadius: size * (isPill ? 1 : 0.45), style: isPill ? .circular : .continuous)
                 .fill(Color(nsColor: NSColor(hex: prefs.backgroundColor)).opacity(prefs.backgroundOpacity))
-                .strokeBorder(text.opacity(0.18), lineWidth: 1)
+                .strokeBorder(
+                    isMarked ? Color(nsColor: NSColor(hex: prefs.clickBorderColor)) : text.opacity(0.18),
+                    lineWidth: isMarked ? max(1.5, size / 16) : 1)
         }
     }
 

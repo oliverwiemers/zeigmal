@@ -5,6 +5,8 @@ public enum Placement: String, Codable, CaseIterable, Sendable {
     public var isTop: Bool { [.topLeft, .topCenter, .topRight].contains(self) }
 }
 
+/// The outline of a line. A pill also marks clicks with a coloured border.
+public enum LineShape: String, Codable, CaseIterable, Sendable { case box, pill }
 public enum DisplayChoice: String, Codable, CaseIterable, Sendable { case pointer, main }
 public enum AppFilter: String, Codable, CaseIterable, Sendable { case except, only }
 
@@ -35,6 +37,8 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var keysEnabled = true
     public var mode = DisplayMode.shortcuts
     public var modifierClicks = true
+    public var plainClicks = true
+    public var heldModifiers = true
     public var showNames = true
     public var showAppIcon = true
     public var showSpaces = false
@@ -43,6 +47,8 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var marginX = 40.0
     public var marginY = 40.0
     public var fontSize = 28.0
+    public var shape = LineShape.box
+    public var clickBorderColor = "#D6FF4A"
     public var textColor = "#EDEDED"
     public var backgroundColor = "#0A0A0A"
     public var backgroundOpacity = 0.92

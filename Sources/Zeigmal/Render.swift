@@ -28,7 +28,9 @@ enum Render {
         stream.press(Press(modifiers: .command, key: "k"), app: code)
         stream.press(Press(modifiers: .command, key: "s"), app: code)
         stream.click("Click", modifiers: [.command, .option], app: finder)
+        stream.click("Right Click", modifiers: [], app: finder)
         stream.press(Press(modifiers: [.control, .option, .shift, .command], key: "escape"), app: finder)
+        stream.hold([.option, .command], app: finder)
 
         let root = NSView(frame: NSRect(origin: .zero, size: size))
         for (index, anchor) in [Placement.bottomLeft, .topRight].enumerated() {
@@ -40,7 +42,8 @@ enum Render {
 
             let model = KeyOverlayModel()
             model.prefs.anchor = anchor
-            model.entries = stream.entries
+            model.prefs.shape = index == 0 ? .box : .pill
+            model.entries = stream.visible
             let host = NSHostingView(rootView: KeyOverlayView(model: model))
             host.frame = frame
             root.addSubview(host)

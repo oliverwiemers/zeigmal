@@ -12,6 +12,7 @@ final class KeyTap {
     }
 
     var onKey: ((Event) -> Void)?
+    var onModifiers: ((Event) -> Void)?
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
 
@@ -31,7 +32,8 @@ final class KeyTap {
         }
         guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
-            eventsOfInterest: CGEventMask(1 << CGEventType.keyDown.rawValue), callback: callback,
+            eventsOfInterest: CGEventMask(1 << CGEventType.keyDown.rawValue | 1 << CGEventType.flagsChanged.rawValue),
+            callback: callback,
             userInfo: Unmanaged.passUnretained(self).toOpaque())
         else { return false }
         self.tap = tap
@@ -50,6 +52,7 @@ final class KeyTap {
     private func receive(_ type: CGEventType, _ event: Event) {
         switch type {
         case .keyDown: onKey?(event)
+        case .flagsChanged: onModifiers?(event)
         // macOS switches a tap off when it was slow once. Turn it back on.
         case .tapDisabledByTimeout, .tapDisabledByUserInput: if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
         default: break
