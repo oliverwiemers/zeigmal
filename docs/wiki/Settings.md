@@ -29,7 +29,9 @@ If Reduce Motion is on in macOS, the rings fade without growing.
 
 A character typed with ⌥, such as @ on a German keyboard, counts as typing and not as a shortcut.
 
-**Clicks with a modifier** adds ⌘ Click and similar to the key display. **Spaces as ␣** makes spaces visible while typing.
+**⌃, ⌥ and ⌘ as soon as they are held** shows these keys before you press the rest of the shortcut. It follows the choice above: with ⌘ Shortcuts Only, just ⌘ appears. With Everything I Type, ⌥ alone stays hidden because it types characters. With names only, nothing appears early.
+
+**Clicks** adds every click to the key display, whatever the choice above. **Clicks with a modifier** does the same for ⌘ Click and similar, but follows that choice. **Spaces as ␣** makes spaces visible while typing.
 
 To change a global shortcut, click it and press the new keys. ⌫ clears it, esc cancels.
 
@@ -37,10 +39,18 @@ To change a global shortcut, click it and press the new keys. ⌫ clears it, esc
 
 ![Look settings](images/settings-look.png)
 
-Place, distance from the edges, text size, colors, how long a line stays, and how many lines are visible at once. **Display** is either the one with the pointer or the main one. **Play a Sample** at the bottom shows the result without typing.
+Place, distance from the edges, shape, text size, colors, how long a line stays, and how many lines are visible at once. **Display** is either the one with the pointer or the main one. **Play a Sample** at the bottom shows the result without typing.
+
+**Shape** is a box or a pill. Pills mark clicks with a colored border, and you can change its color.
+
+To place the lines with the mouse, choose **Move Key Display** in the menu and drag the line that appears. Let go to keep the new place. Near the middle it snaps to the center. A click next to the line cancels.
 
 ## Apps & Names
 
 Choose between every app except the listed ones, or only the listed ones. Password managers are on the list from the start.
 
 Below that you can open the folder for your own [shortcut names](Shortcut-names.md).
+
+## Start at Login
+
+This is in the menu. If macOS has blocked it, Zeigmal opens the Login Items in System Settings, where you can allow it.

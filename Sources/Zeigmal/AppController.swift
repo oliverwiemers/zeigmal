@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+import ServiceManagement
 import SwiftUI
 import ZeigmalCore
 
@@ -25,6 +26,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hotKeys = HotKeys()
         settings.onChange = { [weak self] in self?.apply() }
         keyTap.onKey = { [weak self] in self?.handle($0) }
+        keyTap.onModifiers = { [weak self] in self?.hold($0) }
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let menu = NSMenu()
@@ -112,29 +114,52 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard prefs.keysEnabled, settings.recording == nil else { return }
         let modifiers = Modifiers(event.flags)
         let pressed = HotKey(keyCode: event.keyCode, modifiers: modifiers)
-        guard pressed != prefs.keysHotKey, pressed != prefs.pointerHotKey else { return }
+        guard pressed != prefs.keysHotKey, pressed != prefs.pointerHotKey else {
+            stream.skipHold(modifiers)
+            refresh()
+            return
+        }
 
-        // A launcher or password prompt can receive keys without being the frontmost app, so check both.
-        let front = AppRef(NSWorkspace.shared.frontmostApplication)
-        let target = event.targetPID > 0 ? AppRef(NSRunningApplication(processIdentifier: event.targetPID)) : nil
-        guard prefs.allows(app: (target ?? front)?.bundleID),
-              prefs.filter == .only || prefs.allows(app: front?.bundleID) else { return }
+        let (app, isAllowed) = receiver(of: event)
+        guard isAllowed else { return }
 
         guard let layout = KeyTranslator.currentLayout(),
               let press = translator.press(
                 keyCode: event.keyCode, modifiers: modifiers, capsLock: event.flags.contains(.maskAlphaShift), layout: layout)
         else { return }
-        stream.press(press, app: target ?? front)
+        stream.press(press, app: app)
         refresh()
+    }
+
+    private func hold(_ event: KeyTap.Event) {
+        let prefs = settings.prefs
+        let (app, isAllowed) = receiver(of: event)
+        let isShown = prefs.keysEnabled && prefs.heldModifiers && settings.recording == nil && isAllowed
+        stream.hold(isShown ? Modifiers(event.flags) : [], app: app)
+        refresh()
+    }
+
+    /// A launcher or password prompt can receive keys without being the frontmost app, so check both.
+    private func receiver(of event: KeyTap.Event) -> (app: AppRef?, isAllowed: Bool) {
+        let prefs = settings.prefs
+        let front = AppRef(NSWorkspace.shared.frontmostApplication)
+        let target = event.targetPID > 0 ? AppRef(NSRunningApplication(processIdentifier: event.targetPID)) : nil
+        let app = target ?? front
+        return (app, prefs.allows(app: app?.bundleID) && (prefs.filter == .only || prefs.allows(app: front?.bundleID)))
     }
 
     /// Shows what the stream holds and wakes up again when the oldest line is due.
     private func refresh() {
         stream.expire(before: Date() - settings.prefs.fadeDelay)
-        keys.show(stream.entries)
+        // The release is not reported if a password field took over in the meantime, so look at the keys themselves.
+        if stream.held != nil, Modifiers(CGEventSource.flagsState(.combinedSessionState)).isEmpty {
+            stream.hold([], app: nil)
+        }
+        keys.show(stream.visible)
         expiry?.invalidate()
-        guard let next = stream.entries.map(\.updated).min() else { return }
-        let wait = max(0.02, next.timeIntervalSinceNow + settings.prefs.fadeDelay + 0.01)
+        var waits = stream.entries.map { max(0.02, $0.updated.timeIntervalSinceNow + settings.prefs.fadeDelay + 0.01) }
+        if stream.held != nil { waits.append(0.5) }
+        guard let wait = waits.min() else { return }
         let timer = Timer(timeInterval: wait, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
@@ -189,12 +214,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .rightMouseUp: pointer.release(.right)
         default: pointer.move(to: point)
         }
-        guard event.type == .leftMouseDown || event.type == .rightMouseDown else { return }
+        guard event.type == .leftMouseDown || event.type == .rightMouseDown, !keys.isMoving else { return }
         let front = AppRef(NSWorkspace.shared.frontmostApplication)
-        guard settings.prefs.keysEnabled, settings.prefs.modifierClicks, settings.prefs.allows(app: front?.bundleID)
-        else { return }
-        stream.click(
-            event.type == .leftMouseDown ? "Click" : "Right Click", modifiers: Modifiers(event.modifierFlags), app: front)
+        let modifiers = Modifiers(event.modifierFlags)
+        guard settings.prefs.keysEnabled, settings.prefs.allows(app: front?.bundleID),
+              modifiers.isEmpty ? settings.prefs.plainClicks : settings.prefs.modifierClicks else { return }
+        stream.click(event.type == .leftMouseDown ? "Click" : "Right Click", modifiers: modifiers, app: front)
         refresh()
     }
 
@@ -243,6 +268,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(entry)
         }
         menu.addItem(.separator())
+        menu.addItem(item("Move Key Display", #selector(moveKeys)))
+        menu.addItem(item("Start at Login", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled))
         menu.addItem(item("Settings…", #selector(openSettings), key: ","))
         menu.addItem(item("Quit Zeigmal", #selector(quit), key: "q"))
     }
@@ -257,7 +284,31 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
-    @objc private func toggleKeys() { settings.prefs.keysEnabled.toggle() }
+    @objc private func toggleKeys() {
+        settings.prefs.keysEnabled.toggle()
+        // The modifiers of the global shortcut are still down.
+        stream.skipHold(Modifiers(CGEventSource.flagsState(.combinedSessionState)))
+        refresh()
+    }
+
+    @objc private func moveKeys() {
+        let sample = KeyStream()
+        sample.press(Press(key: "d", text: "Drag me"), app: AppRef(bundleID: "xyz.wiemers.zeigmal", name: "Zeigmal"))
+        guard let line = sample.entries.first else { return }
+        keys.move(line) { [weak self] in self?.settings.prefs.position = $0 }
+    }
+
+    @objc private func toggleLogin() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled { try service.unregister() } else { try service.register() }
+        } catch where service.status != .requiresApproval {
+            NSApp.activate()
+            NSAlert(error: error).runModal()
+        } catch {}
+        // Switched off in System Settings before: only the user can allow it again.
+        if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    }
     @objc private func togglePointer() { settings.prefs.haloEnabled.toggle() }
     @objc private func toggleClicks() { settings.prefs.clicksEnabled.toggle() }
     @objc private func quit() { NSApp.terminate(nil) }

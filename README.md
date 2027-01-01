@@ -7,9 +7,10 @@ Zeigmal ("show me" in German) is a macOS menu bar app for screencasts and live d
 ## What it does
 
 - **Pointer:** a halo follows the pointer. A left click draws one ring, a right click two. The rings stay while you hold the button.
-- **Keys:** shortcuts appear as keycaps with the app's icon and the name of the command. Repeats are counted (⌘Z ×3), two-step shortcuts stay on one line (⌘K ⌘S), and ⌘ Click shows up too.
+- **Keys:** shortcuts appear as keycaps with the app's icon and the name of the command. Repeats are counted (⌘Z ×3), two-step shortcuts stay on one line (⌘K ⌘S), and clicks show up too. ⌃, ⌥ and ⌘ appear as soon as you hold them.
 - **Your choice of what is shown:** everything you type, shortcuts only, ⌘ shortcuts only, or only shortcuts with a known name. The default is shortcuts only.
 - **Names per app:** built in for macOS, Finder, browsers, terminals, VS Code and Obsidian. You can add your own in a JSON file.
+- **Two looks:** lines are boxes or pills. Pills mark clicks with a colored border. You can drag the display to where you want it.
 - **Keyboard layouts:** keys are read through your active layout, including accents and characters typed with ⌥.
 
 ## Install

@@ -21,6 +21,7 @@ public struct KeyEntry: Identifiable, Equatable, Sendable {
     public var parts: [Part]
     public var name: String?
     public var updated: Date
+    public var isClick = false
 }
 
 public enum DisplayMode: String, Codable, CaseIterable, Sendable {
@@ -33,6 +34,9 @@ public final class KeyStream {
     public var maxEntries = 4
     public var keymaps = KeymapIndex()
     public private(set) var entries: [KeyEntry] = []
+    /// The line for modifiers that are down while no key has been pressed with them yet.
+    public private(set) var held: KeyEntry?
+    public var visible: [KeyEntry] { Array((entries + (held.map { [$0] } ?? [])).suffix(maxEntries)) }
 
     static let typingPause: TimeInterval = 1
     static let chordPause: TimeInterval = 3
@@ -42,10 +46,16 @@ public final class KeyStream {
     private var lastKind: (id: Int, kind: Kind)?
     private var chord: (presses: [Press], entry: KeyEntry)?
     private var nextID = 0
+    private var holding: Modifiers = []
+    private var holdIsUsed = false
+    /// A shortcut takes over the line of the modifiers it began with, so the line changes instead of jumping.
+    private var heldID: Int?
 
     public init() {}
 
     public func press(_ press: Press, app: AppRef?, at now: Date = Date()) {
+        useHold()
+        defer { heldID = nil }
         if continueChord(press, app: app, at: now) { return }
         chord = nil
 
@@ -70,13 +80,54 @@ public final class KeyStream {
         if match.isPrefix { chord = ([press], entry) }
     }
 
-    /// A click with modifiers held, e.g. ⌘ Click. Plain clicks are the pointer highlight's job.
+    /// The modifiers that are down now. ⇧ alone is not shown, and neither is what is left after a shortcut.
+    public func hold(_ modifiers: Modifiers, app: AppRef?, at now: Date = Date()) {
+        holding = modifiers.subtracting(.shift)
+        if holding.isEmpty { holdIsUsed = false }
+        let isShown = switch mode {
+        // ⌥ types characters here.
+        case .all: !holding.subtracting(.option).isEmpty
+        case .shortcuts: !holding.isEmpty
+        case .command: holding.contains(.command)
+        case .named: false
+        }
+        guard isShown, !holdIsUsed else {
+            held = nil
+            return
+        }
+        let parts = [KeyEntry.Part.caps(modifiers.glyphs, count: 1)]
+        if held?.app == app, held != nil {
+            held?.parts = parts
+            held?.updated = now
+        } else {
+            held = newEntry(parts, name: nil, app: app, at: now)
+        }
+    }
+
+    /// Ignores the modifiers that are down until they are released.
+    public func skipHold(_ modifiers: Modifiers) {
+        holding = modifiers.subtracting(.shift)
+        useHold()
+        heldID = nil
+    }
+
+    private func useHold() {
+        heldID = held?.id
+        held = nil
+        holdIsUsed = !holding.isEmpty
+    }
+
+    /// A click, with the modifiers held. Without any, the display mode does not matter.
     public func click(_ label: String, modifiers: Modifiers, app: AppRef?, at now: Date = Date()) {
-        guard !modifiers.isEmpty, mode != .named, mode != .command || modifiers.contains(.command) else { return }
+        guard modifiers.isEmpty || (mode != .named && (mode != .command || modifiers.contains(.command))) else { return }
+        useHold()
+        defer { heldID = nil }
         chord = nil
         let caps = modifiers.glyphs + [label]
         if lastKind?.kind == .click(caps), countUp(app: app, at: now) { return }
-        show(newEntry([.caps(caps, count: 1)], name: nil, app: app, at: now), kind: .click(caps))
+        var entry = newEntry([.caps(caps, count: 1)], name: nil, app: app, at: now)
+        entry.isClick = true
+        show(entry, kind: .click(caps))
     }
 
     public func expire(before date: Date) {
@@ -87,6 +138,7 @@ public final class KeyStream {
         entries = []
         chord = nil
         lastKind = nil
+        held = nil
     }
 
     // MARK: -
@@ -142,6 +194,10 @@ public final class KeyStream {
     }
 
     private func newEntry(_ parts: [KeyEntry.Part], name: String?, app: AppRef?, at now: Date) -> KeyEntry {
+        if let id = heldID {
+            heldID = nil
+            return KeyEntry(id: id, app: app, parts: parts, name: name, updated: now)
+        }
         nextID += 1
         return KeyEntry(id: nextID, app: app, parts: parts, name: name, updated: now)
     }

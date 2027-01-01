@@ -70,6 +70,8 @@ struct SettingsView: View {
             hotKey("Turn on or off", \.keysHotKey)
         }
         Section("Details") {
+            Toggle("⌃, ⌥ and ⌘ as soon as they are held", isOn: $settings.prefs.heldModifiers)
+            Toggle("Clicks", isOn: $settings.prefs.plainClicks)
             Toggle("Clicks with a modifier, such as ⌘ Click", isOn: $settings.prefs.modifierClicks)
             Toggle("Spaces as ␣ while typing", isOn: $settings.prefs.showSpaces)
         }
@@ -109,10 +111,15 @@ struct SettingsView: View {
                 Text("With the pointer").tag(DisplayChoice.pointer)
                 Text("Main display").tag(DisplayChoice.main)
             }
-            slider("Distance from the side", $settings.prefs.marginX, 0...600, "pt")
-            slider("Distance from top or bottom", $settings.prefs.marginY, 0...600, "pt")
+            slider("Distance from the side", $settings.prefs.marginX, 0...Self.maxMargin(\.width), "pt")
+            slider("Distance from top or bottom", $settings.prefs.marginY, 0...Self.maxMargin(\.height), "pt")
         }
         Section("Style") {
+            Picker("Shape", selection: $settings.prefs.shape) {
+                Text("Box").tag(LineShape.box)
+                Text("Pill").tag(LineShape.pill)
+            }
+            if settings.prefs.shape == .pill { color("Border for clicks", $settings.prefs.clickBorderColor) }
             slider("Text size", $settings.prefs.fontSize, 14...72, "pt")
             color("Text", $settings.prefs.textColor)
             color("Background", $settings.prefs.backgroundColor)
@@ -204,6 +211,11 @@ struct SettingsView: View {
     }
 
     // MARK: Helpers
+
+    /// Dragging can put the lines anywhere up to the middle of a display.
+    private static func maxMargin(_ side: KeyPath<NSSize, CGFloat>) -> Double {
+        max(600, NSScreen.screens.map { $0.frame.size[keyPath: side] / 2 }.max() ?? 0)
+    }
 
     private func addApp() {
         let panel = NSOpenPanel()

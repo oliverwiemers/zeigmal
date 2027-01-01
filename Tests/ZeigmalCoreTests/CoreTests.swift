@@ -114,8 +114,6 @@ private func stream(_ mode: DisplayMode = .all) -> KeyStream {
 
     @Test func clicksWithModifiers() {
         let s = stream()
-        s.click("Click", modifiers: [], app: notes, at: start)
-        #expect(s.entries.isEmpty)
         s.click("Click", modifiers: .command, app: notes, at: start)
         s.click("Click", modifiers: .command, app: notes, at: start)
         #expect(s.entries.map(\.parts) == [[.caps(["⌘", "Click"], count: 2)]])
@@ -202,6 +200,119 @@ private func stream(_ mode: DisplayMode = .all) -> KeyStream {
     @Test func spaceTypesAndControlSpaceDoesNot() throws {
         #expect(try press(49, [], "German")?.text == " ")
         #expect(try press(49, .control, "German")?.caps == ["⌃", "Space"])
+    }
+}
+
+@Suite struct HoldTests {
+    private func caps(_ entry: KeyEntry?) -> [String]? {
+        if case let .caps(caps, _)? = entry?.parts.first { caps } else { nil }
+    }
+
+    @Test func heldModifiersBecomeTheShortcut() {
+        let s = stream(.shortcuts)
+        s.hold(.command, app: notes, at: start)
+        s.hold([.command, .shift], app: notes, at: start)
+        #expect(caps(s.held) == ["⇧", "⌘"])
+        let id = s.held?.id
+        s.press(key("t", [.command, .shift]), app: notes, at: start)
+        #expect(s.held == nil && s.visible.map(\.id) == [id])
+        // Letting go one by one shows nothing, the next hold does.
+        s.hold(.command, app: notes, at: start)
+        #expect(s.held == nil)
+        s.hold([], app: notes, at: start)
+        s.hold(.command, app: notes, at: start)
+        #expect(caps(s.held) == ["⌘"] && s.visible.count == 2 && s.held?.id != id)
+    }
+
+    @Test func releasingWithoutAKeyLeavesNothing() {
+        let s = stream(.shortcuts)
+        s.hold(.option, app: notes, at: start)
+        s.hold([], app: notes, at: start)
+        #expect(s.visible.isEmpty)
+    }
+
+    @Test func modesDecideWhatIsHeld() {
+        func shown(_ mode: DisplayMode) -> [Bool] {
+            [Modifiers.shift, .option, .control, .command].map {
+                let s = stream(mode)
+                s.hold($0, app: notes, at: start)
+                return s.held != nil
+            }
+        }
+        #expect(shown(.all) == [false, false, true, true])
+        #expect(shown(.shortcuts) == [false, true, true, true])
+        #expect(shown(.command) == [false, false, false, true])
+        #expect(shown(.named) == [false, false, false, false])
+    }
+
+    @Test func repeatsAndChordsSurviveANewHold() {
+        let s = stream()
+        for i in 0..<2 {
+            s.hold(.command, app: notes, at: start + Double(i))
+            s.press(key("z", .command), app: notes, at: start + Double(i))
+            s.hold([], app: notes, at: start + Double(i))
+        }
+        #expect(s.visible.map(\.parts) == [[.caps(["⌘", "Z"], count: 2)]])
+        for k in ["k", "s"] {
+            s.hold(.command, app: code, at: start + 3)
+            s.press(key(k, .command), app: code, at: start + 3)
+            s.hold([], app: code, at: start + 3)
+        }
+        #expect(s.visible.last?.name == "Keyboard Shortcuts" && s.visible.count == 2)
+    }
+
+    @Test func globalShortcutIsSkipped() {
+        let s = stream(.shortcuts)
+        s.hold([.control, .command], app: notes, at: start)
+        s.skipHold([.control, .command])
+        s.hold(.command, app: notes, at: start)
+        #expect(s.visible.isEmpty)
+    }
+
+    @Test func heldLineCountsTowardsTheLimit() {
+        let s = stream()
+        s.maxEntries = 2
+        for k in ["b", "c"] { s.press(key(k, .command), app: notes, at: start) }
+        s.hold(.command, app: notes, at: start)
+        #expect(s.visible.count == 2 && s.visible.last == s.held)
+    }
+
+    @Test func plainClicksShowInEveryModeAndAreMarked() {
+        for mode in DisplayMode.allCases {
+            let s = stream(mode)
+            for _ in 0..<2 { s.click("Click", modifiers: [], app: notes, at: start) }
+            #expect(s.entries.map(\.parts) == [[.caps(["Click"], count: 2)]])
+            #expect(s.entries.map(\.isClick) == [true])
+        }
+    }
+}
+
+@Suite struct PositionTests {
+    private let bounds = CGSize(width: 1000, height: 800)
+    private let size = CGSize(width: 200, height: 50)
+    private let old = Position(anchor: .bottomCenter, marginX: 40, marginY: 40)
+
+    private func moved(_ x: Double, _ y: Double) -> Position {
+        old.moved(to: CGRect(origin: CGPoint(x: x, y: y), size: size), in: bounds)
+    }
+
+    @Test func usesTheNearestEdges() {
+        #expect(moved(10, 20) == Position(anchor: .topLeft, marginX: 10, marginY: 20))
+        #expect(moved(700, 700) == Position(anchor: .bottomRight, marginX: 100, marginY: 50))
+    }
+
+    @Test func snapsToTheMiddleAndKeepsTheSideMargin() {
+        #expect(moved(420, 20) == Position(anchor: .topCenter, marginX: 40, marginY: 20))
+    }
+
+    @Test func staysOnTheDisplay() {
+        #expect(moved(-50, 900) == Position(anchor: .bottomLeft, marginX: 0, marginY: 0))
+    }
+
+    @Test func frameIsTheInverse() {
+        for (x, y) in [(10.0, 20.0), (700, 700), (400, 300), (300, 600)] {
+            #expect(moved(x, y).frame(of: size, in: bounds).origin == CGPoint(x: x, y: y))
+        }
     }
 }
 
